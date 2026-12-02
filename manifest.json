@@ -1,37 +1,136 @@
 {
-  "name": "herdr-suite",
-  "version": "0.1.0",
-  "description": "Shareable Herdr workspace mods for agent navigation, files, tabs, and terminal Vim selection.",
+  "name": "hc-custom",
+  "version": "0.2.0",
+  "description": "Shareable herdr-app mods for agent navigation, files, tabs, and terminal Vim selection.",
   "herdr": "0.1.18",
-  "modules": [
-    "manager-view",
-    "agent-hover-card",
-    "navigable-spaces",
-    "navigable-changes",
-    "transfer-files",
-    "herdr-name-tabs",
-    "pane-direction",
-    "tab-sort",
-    "terminal-visual"
+  "components": [
+    {
+      "id": "manager-view",
+      "kind": "mod",
+      "title": "Agents 面板",
+      "description": "依角色篩選、狀態顏色、搜尋、gg/G、j/k、右鍵選單",
+      "requires": ["agent-hover-card"],
+      "keys": {
+        "global": { "ctrl-shift-m": "mod.open:manager-view" },
+        "mod:manager-view": { "ctrl-w": "manager-view.navigate" }
+      }
+    },
+    {
+      "id": "agent-hover-card",
+      "kind": "mod",
+      "title": "Agent 資訊卡",
+      "description": "滑鼠停在 agent 上顯示模型、effort、資料夾",
+      "requires": ["manager-view"]
+    },
+    {
+      "id": "navigable-spaces",
+      "kind": "mod",
+      "title": "Spaces 面板",
+      "description": "Spaces 列表的 Vim 導覽與搜尋",
+      "keys": { "mod:navigable-spaces": { "ctrl-w": "navigable-spaces.navigate" } }
+    },
+    {
+      "id": "navigable-changes",
+      "kind": "mod",
+      "title": "Changes 面板",
+      "description": "Git 變更列表的 Vim 導覽"
+    },
+    {
+      "id": "transfer-files",
+      "kind": "mod",
+      "title": "Files 面板",
+      "description": "拖放上傳、選位置下載、Material 圖示、Vim 搜尋",
+      "keys": { "mod:transfer-files": { "ctrl-w": "transfer-files.navigate" } }
+    },
+    {
+      "id": "herdr-name-tabs",
+      "kind": "mod",
+      "title": "分頁列",
+      "description": "分頁顯示 agent 名稱、雙擊改名、拖曳排序"
+    },
+    {
+      "id": "tab-sort",
+      "kind": "mod",
+      "title": "Tab Sort",
+      "description": "Ctrl+Shift+U：排序分頁、改名、複製名稱",
+      "keys": { "global": { "ctrl-shift-u": "mod.open:tab-sort" } }
+    },
+    {
+      "id": "pane-direction",
+      "kind": "mod",
+      "title": "Ctrl+W 視窗操作",
+      "description": "Ctrl+W 後按 h/j/k/l 切換 pane 與側欄、v/s 分割",
+      "keys": {
+        "global": { "ctrl-w": "mod.open:pane-direction" },
+        "mod:pane-direction": {
+          "ctrl-v": "pane-direction.vertical",
+          "ctrl-h": "pane-direction.left",
+          "ctrl-j": "pane-direction.down",
+          "ctrl-k": "pane-direction.up",
+          "ctrl-l": "pane-direction.right"
+        }
+      }
+    },
+    {
+      "id": "terminal-visual",
+      "kind": "mod",
+      "title": "Terminal Vim 選取模式",
+      "description": "Ctrl+Shift+V 用 Vim 瀏覽 terminal 歷史並 yy 複製（需要 Git for Windows 的 Vim）",
+      "keys": { "terminal": { "ctrl-shift-v": "mod.open:terminal-visual" } }
+    },
+    {
+      "id": "vim-keys",
+      "kind": "keys",
+      "title": "Vim 風格快捷鍵",
+      "description": "Ctrl+H/L 切分頁、Alt+h/j/k/l 移動與交換 pane、複製貼上",
+      "keys": {
+        "global": {
+          "ctrl-h": "tab.prev",
+          "ctrl-l": "tab.next",
+          "alt-h": "pane.go:left",
+          "alt-j": "pane.go:down",
+          "alt-k": "pane.go:up",
+          "alt-l": "pane.go:right",
+          "alt-shift-h": "pane.swap:left",
+          "alt-shift-j": "pane.swap:down",
+          "alt-shift-k": "pane.swap:up",
+          "alt-shift-l": "pane.swap:right",
+          "ctrl-shift-o": "pane.split:right",
+          "ctrl-shift-e": "pane.split:down",
+          "ctrl-shift-w": "tab.close",
+          "ctrl-shift-x": "pane.close",
+          "ctrl-shift-z": "pane.zoom"
+        },
+        "terminal": {
+          "ctrl-shift-c": "terminal.copy",
+          "ctrl-shift-f": "terminal.search",
+          "ctrl-v": "terminal.paste_image",
+          "ctrl-insert": "terminal.copy",
+          "shift-insert": "terminal.paste"
+        }
+      }
+    },
+    {
+      "id": "manager-workspace",
+      "kind": "layout",
+      "title": "manager-workspace 版面",
+      "description": "左側 Spaces＋Agents、上方分頁列、右側 Files／Changes",
+      "file": "config/manager-workspace.json",
+      "requires": ["manager-view", "navigable-spaces", "navigable-changes", "transfer-files", "herdr-name-tabs"]
+    },
+    {
+      "id": "fonts",
+      "kind": "fonts",
+      "title": "FiraCode Nerd Font Mono",
+      "description": "安裝字型並設為介面與 terminal 字型",
+      "settings": "config/settings.fragment.json"
+    }
   ],
-  "layout": "manager-workspace",
-  "built_in_dependencies": [
-    "workspace-chrome",
-    "workspace-status",
-    "pane",
-    "changes",
-    "spaces",
-    "tabs",
-    "terminal-search"
-  ],
+  "built_in_dependencies": ["workspace-chrome", "workspace-status", "pane", "changes", "spaces", "tabs"],
   "external_dependencies": [
     "herdr-app",
     "herdr-core (hc)",
     "Python 3 for role metadata and conversation history",
     "Git for Windows Vim for terminal-visual"
-  ],
-  "optional_assets": {
-    "fonts": "fonts/FiraCodeNerdFontMono-*.ttf",
-    "material_icons": "mods/transfer-files/material-icons/"
-  }
+  ]
 }

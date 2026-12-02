@@ -13,14 +13,25 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
     git clone https://github.com/poliyka-cqi/hc-custom.git
     cd hc-custom
     Set-ExecutionPolicy -Scope Process Bypass
-    .\install.ps1            # 可加 -SkipFonts、-SkipIcons、-SkipLayout
+    .\install.ps1
     ```
 
-之後要更新，在 repo 裡 `git pull` 再執行一次 `.\install.ps1`。
+直接執行 `.\install.ps1` 會開啟勾選清單：`↑↓`／`j k` 移動、`Space` 勾選、`a` 全選、`n` 全不選、`Enter` 安裝、`q` 取消。勾選元件時會一併勾選它需要的元件，取消時也會取消需要它的元件。
 
-安裝器會先備份目前的 keys.json、settings.json 和 manager-workspace.json，再複製模組與資產。它只合併套件提供的按鍵和字型設定，不會覆蓋其他個人設定。
+不想用清單時：
 
-完成後重新載入 layout。
+```powershell
+.\install.ps1 -List                            # 列出所有元件和安裝狀態
+.\install.ps1 -Mods manager-view,tab-sort      # 只裝這些（和它們需要的）
+.\install.ps1 -All -Exclude fonts              # 全部，但不要字型
+.\install.ps1 -Mods tab-sort -DryRun           # 只顯示會做什麼，不改任何檔案
+```
+
+其他參數：`-OverwriteKeys` 覆蓋你已綁成別的動作的按鍵（預設保留你的設定並列出衝突）、`-SkipIcons` 不裝 Files 的 Material 圖示。舊參數 `-SkipFonts`、`-SkipLayout` 仍可使用。需要 PowerShell 7。
+
+安裝器只複製選到的元件，也只合併它們需要的按鍵；寫入前會把 keys.json、settings.json 和版面備份到 `backups/hc-custom/<時間>`。元件清單、依賴和按鍵都定義在 `manifest.json`。
+
+之後要更新，在 repo 裡 `git pull` 再執行一次 `.\install.ps1`。裝了版面的話，用這行切過去：
 
     herdr-app do layout.switch --name manager-workspace
 
