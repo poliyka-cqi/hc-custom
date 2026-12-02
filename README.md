@@ -13,14 +13,25 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
     git clone https://github.com/poliyka-cqi/hc-custom.git
     cd hc-custom
     Set-ExecutionPolicy -Scope Process Bypass
-    .\install.ps1            # 可加 -SkipFonts、-SkipIcons、-SkipLayout
+    .\install.ps1
     ```
 
-之後要更新，在 repo 裡 `git pull` 再執行一次 `.\install.ps1`。
+直接執行 `.\install.ps1` 會開啟勾選清單：`↑↓`／`j k` 移動、`Space` 勾選、`a` 全選、`n` 全不選、`Enter` 安裝、`q` 取消。勾選元件時會一併勾選它需要的元件，取消時也會取消需要它的元件。
 
-安裝器會先備份目前的 keys.json、settings.json 和 manager-workspace.json，再複製模組與資產。它只合併套件提供的按鍵和字型設定，不會覆蓋其他個人設定。
+不想用清單時：
 
-完成後重新載入 layout。
+```powershell
+.\install.ps1 -List                            # 列出所有元件和安裝狀態
+.\install.ps1 -Mods manager-view,tab-sort      # 只裝這些（和它們需要的）
+.\install.ps1 -All -Exclude fonts              # 全部，但不要字型
+.\install.ps1 -Mods tab-sort -DryRun           # 只顯示會做什麼，不改任何檔案
+```
+
+其他參數：`-OverwriteKeys` 覆蓋你已綁成別的動作的按鍵（預設保留你的設定並列出衝突）、`-SkipIcons` 不裝 Files 的 Material 圖示。舊參數 `-SkipFonts`、`-SkipLayout` 仍可使用。需要 PowerShell 7。
+
+安裝器只複製選到的元件，也只合併它們需要的按鍵；寫入前會把 keys.json、settings.json 和版面備份到 `backups/hc-custom/<時間>`。元件清單、依賴和按鍵都定義在 `manifest.json`。
+
+之後要更新，在 repo 裡 `git pull` 再執行一次 `.\install.ps1`。裝了版面的話，用這行切過去：
 
     herdr-app do layout.switch --name manager-workspace
 
@@ -46,6 +57,24 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 ## 套件內容
 
 mods/、config/、fonts/ 和必要的 Material icons 會被安裝。Herdr 自動產生的 .d.ts、jsconfig.json、view.json、shared.json、window state 和 telemetry 不在套件內。
+
+## 開發
+
+在 repo 裡改 mod，讓同步工具把每次存檔複製到 Herdr，Herdr 就會熱重載；改完直接在 repo commit。
+
+```powershell
+pwsh tools/dev-sync.ps1          # 先同步一次，接著持續監看（Ctrl+C 結束）
+pwsh tools/dev-sync.ps1 -Once    # 只同步一次
+```
+
+- 只會從 repo 單向同步到 `~/.config/herdr-app/mods/<mod>`。請只改 repo 裡的檔案，直接改 Herdr 那份的內容不會進 git。
+- 啟動時如果 Herdr 那份有 repo 沒有的修改，工具會列出檔案並停止，不會覆蓋；把改動搬回 repo 後再執行，或加 `-Force` 以 repo 為準。只差換行符號（CRLF／LF）不算修改。
+- 不要用 junction 或 symlink 把 Herdr 的 `mods` 連到 repo：Herdr 讀得到檔案，但收不到變更通知，不會熱重載。
+- 也可以讓它在 Herdr 裡常駐。herdr-core 的環境不一定有 `pwsh` 的 PATH，所以在 repo 目錄用完整路徑啟動；`--outlive-parent` 讓它在啟動它的 terminal 關掉後繼續執行：
+
+    ```powershell
+    hc run --bg --keep --outlive-parent --name hc-custom-sync -- (Get-Command pwsh).Source -NoProfile -File "$PWD\tools\dev-sync.ps1"
+    ```
 
 ## 分享前檢查
 
