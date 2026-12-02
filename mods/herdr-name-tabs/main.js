@@ -27,9 +27,15 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
+const GAP = 3;
+const SLIDE = { duration: 160, easing: "ease-out" };
+const SETTLE_MS = 120;
+
 export default class Tabs extends View {
   init(_props, cx) {
-    this.pressed = null;
+    // A tab press: {id, from, startX, x, moved, phase: "drag" | "settle" | "moved", target, until}.
+    this.drag = null;
+    this.widths = new Map();
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
@@ -87,6 +93,64 @@ export default class Tabs extends View {
     run(e.delta.y > 0 ? "tab.prev" : "tab.next");
   }
 
+  // Drag geometry in window px (pointer and size events both use them).
+  // Where the dragged tab would land among the others, and how far each tab
+  // should slide from its laid-out place to show it.
+  dragLayout(shown) {
+    const d = this.drag, zoom = settings().zoom ?? 1, gap = GAP * zoom;
+    const w = shown.map(tab => this.widths.get(tab.id) ?? 0);
+    const left = [];
+    w.reduce((x, width, i) => { left[i] = x; return x + width + gap; }, 0);
+    const from = d.from, dx = d.x - d.startX;
+    const center = left[from] + w[from] / 2 + dx;
+    let target = 0;
+    shown.forEach((_tab, j) => { if (j !== from && left[j] + w[j] / 2 < center) target++; });
+    const step = w[from] + gap;
+    const shift = shown.map((_tab, j) => {
+      if (j === from) return 0;
+      if (from < target && j > from && j <= target) return -step;
+      if (target < from && j >= target && j < from) return step;
+      return 0;
+    });
+    // Where the dragged tab sits once the others have made room.
+    const slot = target > from
+      ? w.slice(from + 1, target + 1).reduce((s, x) => s + x + gap, 0)
+      : -w.slice(target, from).reduce((s, x) => s + x + gap, 0);
+    return { target, shift, dx, slot, zoom };
+  }
+
+  release(cx) {
+    const d = this.drag;
+    if (!d || d.phase !== "drag") return;
+    const space = spaces().find(p => p.active);
+    const shown = space?.tabs ?? [];
+    if (!d.moved || shown[d.from]?.id !== d.id) {
+      this.drag = null;
+      if (!d.moved) run("tab.select", { id: d.id });
+      cx.notify();
+      return;
+    }
+    const { target } = this.dragLayout(shown);
+    if (target === d.from) {
+      // Back where it started: glide home, nothing to move.
+      d.phase = "settle"; d.target = target;
+      cx.notify();
+      cx.timer.after(SETTLE_MS + 20, ctx => { if (this.drag === d) { this.drag = null; ctx.notify(); } });
+      return;
+    }
+    // Glide into the gap first, then reorder; keep the offsets until Herdr
+    // reports the new order so nothing jumps back for a frame.
+    d.phase = "settle"; d.target = target;
+    cx.notify();
+    cx.timer.after(SETTLE_MS, ctx => {
+      if (this.drag !== d) return;
+      run("tab.move", { id: d.id, index: target + 1 });
+      d.phase = "moved"; d.until = Date.now() + 800;
+      ctx.notify();
+      ctx.timer.after(820, c2 => { if (this.drag === d) { this.drag = null; c2.notify(); } });
+    });
+  }
+
   // The side panel is remembered per space: switching shows that space's choice
   // (closed if it never had one), and opening or closing it records it.
   syncPanel(space, panel, body, enabled) {
@@ -131,6 +195,11 @@ export default class Tabs extends View {
       .on_mouse_down("left", stop).on_click(action).child(label);
     const info = panes();
     const inventory = new Map(terminals().map(term => [term.address, term]));
+    // Herdr has applied the move: drop the offsets in the same frame the order changes.
+    if (this.drag?.phase === "moved" && (shown[this.drag.target]?.id === this.drag.id || Date.now() > this.drag.until)) this.drag = null;
+    if (this.drag && shown[this.drag.from]?.id !== this.drag.id && this.drag.phase !== "moved") this.drag = null;
+    const drag = this.drag?.moved ? this.drag : null;
+    const geo = drag && drag.phase !== "moved" ? this.dragLayout(shown) : null;
     const item = (c, i) => {
       const candidates = info.filter(p => p.tab === c.id && p.terminal);
       const lead = candidates.find(p => p.focused && p.program?.agent) ?? candidates.find(p => p.program?.agent)
@@ -138,23 +207,32 @@ export default class Tabs extends View {
       const program = lead?.program;
       const term = inventory.get(lead?.terminal);
       const name = term?.labels?.["herdr.display-name"] || term?.labels?.["herdr.agent-name"] || lead?.name || term?.name || lead?.terminal || c.name;
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
-        // A rename or status dot on this or an earlier tab can push the active one out.
-        .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-        .border(1).border_color(c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover))
-        .tooltip(label(c, lead))
+      const lifted = Boolean(drag) && drag.id === c.id;
+      // Dragged tab: follows the pointer, then glides into its gap on release.
+      // Others: slide aside to open the gap (animated natively).
+      const offset = !geo ? 0 : lifted ? (drag.phase === "settle" ? geo.slot : geo.dx) / geo.zoom : geo.shift[i] / geo.zoom;
+      return h_flex().id(`tab-${c.id}`).relative().h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+        // Widths feed the drag geometry; a rename or status dot on this or an earlier tab can push the active one out.
+        .on_size_change((size, cx) => {
+          this.widths.set(c.id, size.width);
+          if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
+        })
+        .border(1).border_color(lifted ? t.accent : c.active ? t.border : t.chrome)
+        .bg(lifted ? t.raised : c.active ? t.raised : t.chrome).text_color(c.active || lifted ? t.foreground : t.muted)
+        .left(offset)
+        .when(Boolean(geo) && (!lifted || drag.phase === "settle"), el => el.transition("left", lifted ? { duration: SETTLE_MS, easing: "ease-out" } : SLIDE))
+        .when(lifted, el => el.shadow_md().opacity(0.94).cursor_grabbing())
+        .when(!drag, el => el.hover(s => s.bg(t.hover)).tooltip(label(c, lead)))
         .on_mouse_down("left", (e, cx) => {
-          cx.stop_propagation(); this.pressed = i;
+          cx.stop_propagation();
           if (e.click_count === 2) {
+            this.drag = null;
             if (term) openOverlay({mod:"tab-sort",kind:"dialog",width:440,props:{action:"rename",address:term.address}});
             else run("tab.rename", {id:c.id});
+            return;
           }
-        })
-        .on_mouse_up("left", () => {
-          const from = this.pressed; this.pressed = null;
-          if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
-          else run("tab.select", { id: c.id });
+          if (this.drag && this.drag.phase !== "drag") return;
+          this.drag = { id: c.id, from: i, startX: e.position.x, x: e.position.x, moved: false, phase: "drag" };
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
@@ -181,8 +259,19 @@ export default class Tabs extends View {
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         }).child(svg(icon).size(14)).child(label);
     };
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
-      .on_mouse_up("left", () => { this.pressed = null; })
+    return h_flex().id("tab-bar").size_full().min_w(0).px(10).pl(lightsPadding).gap(GAP).items_center().bg(t.chrome).border_b(1).border_color(t.border)
+      // Follow a tab drag across the whole window, even over terminals.
+      .on_window_mouse_move((e, cx) => {
+        const d = this.drag;
+        if (!d || d.phase !== "drag") return;
+        // Released outside the window: no release event comes, cancel on the next move.
+        if (e.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
+        d.x = e.position.x;
+        if (!d.moved && Math.abs(d.x - d.startX) < 5 * (settings().zoom ?? 1)) return;
+        d.moved = true;
+        cx.notify();
+      })
+      .on_window_mouse_up("left", (_e, cx) => this.release(cx))
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
