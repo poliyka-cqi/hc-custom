@@ -4,16 +4,3 @@ jsconfig.json
 # Build output
 *.zip
 dist/
-
-# ~/.config/herdr-app/mods is a junction to this folder, so Herdr's own
-# shipped mods live here too. Track only this suite's mods.
-/mods/*
-!/mods/agent-hover-card/
-!/mods/herdr-name-tabs/
-!/mods/manager-view/
-!/mods/navigable-changes/
-!/mods/navigable-spaces/
-!/mods/pane-direction/
-!/mods/tab-sort/
-!/mods/terminal-visual/
-!/mods/transfer-files/

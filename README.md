@@ -58,24 +58,6 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 
 mods/、config/、fonts/ 和必要的 Material icons 會被安裝。Herdr 自動產生的 .d.ts、jsconfig.json、view.json、shared.json、window state 和 telemetry 不在套件內。
 
-## 開發
-
-在自己的電腦上改這些 mod 時，讓 Herdr 直接讀 repo，存檔就會熱重載，改完直接 commit：
-
-```powershell
-# Herdr 關閉時執行（Herdr 開著時搬資料夾會讓它的檔案監看失效，要重開才恢復）
-$app = "$HOME\.config\herdr-app\mods"; $repo = "<repo>\mods"
-Get-ChildItem $app -Directory | Where-Object { -not (Test-Path (Join-Path $repo $_.Name)) } |
-    Move-Item -Destination $repo          # Herdr 內建的 mod 一起搬進來（.gitignore 會忽略）
-Remove-Item -Recurse -Force $app           # 剩下的是 repo 已有的 mod 舊副本，先自行備份
-New-Item -ItemType Junction -Path $app -Target $repo
-```
-
-- 要連結的是**整個** `mods` 資料夾。只把單一 mod 資料夾做成 junction 時，Herdr 讀得到檔案，但收不到變更通知，不會熱重載。
-- Herdr 會使用 repo 目前 checkout 的分支；切換分支就等於切換正在用的 mod 版本。
-- `.gitignore` 用白名單只追蹤這個套件的 mod；新增 mod 時要把它加進白名單和 `manifest.json`。
-- 連結後在這台電腦執行 `install.ps1`，mod 會自動略過複製，只處理版面、按鍵和字型。
-
 ## 分享前檢查
 
 請不要把個人的 view.json、shared.json、window.json、terminal session、SSH 設定或 role/session records 一起分享。manager-view 和 terminal-visual 會在使用者自己的機器上讀取這些資料。
