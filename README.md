@@ -58,6 +58,24 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 
 mods/、config/、fonts/ 和必要的 Material icons 會被安裝。Herdr 自動產生的 .d.ts、jsconfig.json、view.json、shared.json、window state 和 telemetry 不在套件內。
 
+## 開發
+
+在 repo 裡改 mod，讓同步工具把每次存檔複製到 Herdr，Herdr 就會熱重載；改完直接在 repo commit。
+
+```powershell
+pwsh tools/dev-sync.ps1          # 先同步一次，接著持續監看（Ctrl+C 結束）
+pwsh tools/dev-sync.ps1 -Once    # 只同步一次
+```
+
+- 只會從 repo 單向同步到 `~/.config/herdr-app/mods/<mod>`。請只改 repo 裡的檔案，直接改 Herdr 那份的內容不會進 git。
+- 啟動時如果 Herdr 那份有 repo 沒有的修改，工具會列出檔案並停止，不會覆蓋；把改動搬回 repo 後再執行，或加 `-Force` 以 repo 為準。只差換行符號（CRLF／LF）不算修改。
+- 不要用 junction 或 symlink 把 Herdr 的 `mods` 連到 repo：Herdr 讀得到檔案，但收不到變更通知，不會熱重載。
+- 也可以讓它在 Herdr 裡常駐。herdr-core 的環境不一定有 `pwsh` 的 PATH，所以在 repo 目錄用完整路徑啟動：
+
+    ```powershell
+    hc run --bg --keep --name hc-custom-sync -- (Get-Command pwsh).Source -NoProfile -File "$PWD\tools\dev-sync.ps1"
+    ```
+
 ## 分享前檢查
 
 請不要把個人的 view.json、shared.json、window.json、terminal session、SSH 設定或 role/session records 一起分享。manager-view 和 terminal-visual 會在使用者自己的機器上讀取這些資料。
