@@ -173,6 +173,18 @@ function Backup-File([string]$path) {
     Copy-Item -LiteralPath $path -Destination $destination -Force
 }
 
+# The path with every junction／symlink on the way resolved.
+function Resolve-RealPath([string]$path) {
+    $full = [IO.Path]::GetFullPath($path)
+    $parent = Split-Path -Parent $full
+    $real = if ($parent) { Join-Path (Resolve-RealPath $parent) (Split-Path -Leaf $full) } else { $full }
+    $item = Get-Item -LiteralPath $real -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkTarget) {
+        return Resolve-RealPath ([IO.Path]::Combine((Split-Path -Parent $real), $item.LinkTarget))
+    }
+    return $real.TrimEnd([char]92, [char]47)
+}
+
 function Copy-Tree([string]$source, [string]$destination) {
     if (-not (Test-Path -LiteralPath $source)) { throw "Package path was not found: $source" }
     Get-ChildItem -LiteralPath $source -File -Recurse | ForEach-Object {
@@ -280,7 +292,14 @@ if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { throw "herdr-a
 
 $modDestination = Join-Path $appHome "mods"
 foreach ($c in $chosen | Where-Object kind -eq "mod") {
-    Copy-Tree (Join-Path $packageRoot "mods/$($c.id)") (Join-Path $modDestination $c.id)
+    $source = Join-Path $packageRoot "mods/$($c.id)"
+    $target = Join-Path $modDestination $c.id
+    # Developer setup: Herdr's mods folder is a junction to this repo.
+    if ((Resolve-RealPath $source) -ieq (Resolve-RealPath $target)) {
+        Write-Host "  $($c.id)：Herdr 已直接使用這個 repo 的檔案，略過複製" -ForegroundColor DarkGray
+        continue
+    }
+    Copy-Tree $source $target
 }
 
 foreach ($c in $chosen | Where-Object kind -eq "layout") {
