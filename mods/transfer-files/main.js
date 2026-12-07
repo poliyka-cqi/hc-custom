@@ -676,7 +676,7 @@ export default class Files extends View {
           .drag_paths([fullPath(this.context,path)], {on:this.on ?? null}).child(this.search.label(entry.name, t, path)))
         .child(entry.dir
           ? action("upload-"+path,"↑","上傳到 "+entry.name,cx=>this.transfer("upload",path,null,cx),t)
-          : action("download-"+path,"↓","選擇 Windows 資料夾並下載",cx=>this.transfer("download",path,null,cx),t))
+          : action("download-"+path,"↓",isWindows() ? "選擇 Windows 資料夾並下載" : "選擇本機資料夾並下載",cx=>this.transfer("download",path,null,cx),t))
         .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t, light);
     }
@@ -714,7 +714,7 @@ export default class Files extends View {
             : moving ? (this.moveTarget == null ? "拖到資料夾上" : "到 " + (this.moveTarget || this.root?.split(/[\\/]/).filter(Boolean).pop() || "/"))
             : this.root?.split(/[\\/]/).pop() ?? ""))
         .when(!dragging && !moving && Boolean(this.root), el => el.child(action("files-new","＋","新增檔案（a）",() => this.askCreate("", false),t)))
-        .when(!dragging && !moving && Boolean(this.root),el=>el.child(action("files-upload","上傳","選取 Windows 檔案",cx=>this.transfer("upload",parent,null,cx),t))))
+        .when(!dragging && !moving && Boolean(this.root),el=>el.child(action("files-upload","上傳",isWindows() ? "選取 Windows 檔案" : "選取本機檔案",cx=>this.transfer("upload",parent,null,cx),t))))
       .when(Boolean(this.search.editing || this.search.message), el => el.child(this.search.bar(t)))
       .when(Boolean(this.context?.transferStatus),el=>el.child(div().id("transfer-status").px(10).py(5).text_size(11).text_color(t.muted)
         .tooltip(this.context.transferStatus).truncate().child(this.context.transferStatus)))

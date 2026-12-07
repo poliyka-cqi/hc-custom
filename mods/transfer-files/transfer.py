@@ -1,4 +1,4 @@
-"""Stream files between Windows and the SSH machine selected in Herdr."""
+"""Stream files between this computer and the SSH machine selected in Herdr."""
 from contextlib import contextmanager
 import errno
 import json
@@ -14,21 +14,27 @@ import tempfile
 
 
 def downloads():
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
-            value = winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0]
-        folder = Path(os.path.expandvars(value))
-    except OSError:
-        folder = Path.home() / "Downloads"
+    folder = Path.home() / "Downloads"
+    if sys.platform == "win32":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+                value = winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0]
+            folder = Path(os.path.expandvars(value))
+        except OSError:
+            pass
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
-def windows_name(name):
+def local_name(name):
+    if os.name != "nt":
+        name = re.sub(r'[/\x00]', "_", name)
+        return "download" if name in ("", ".", "..") else name
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).rstrip(" .") or "download"
-    return "_" + name if os.path.isreserved(name) else name
+    is_reserved = getattr(os.path, "isreserved", None)
+    return "_" + name if is_reserved and is_reserved(name) else name
 
 
 def size_of(stream):
@@ -118,7 +124,7 @@ def transfer(action, target, source, destination):
             with stage(proc.stdout, int.from_bytes(header, "big"), folder) as temp:
                 if proc.wait() != 0:
                     raise OSError("SSH transfer interrupted.")
-                return publish(temp, windows_name(PurePosixPath(source).name))
+                return publish(temp, local_name(PurePosixPath(source).name))
         finally:
             proc.stdout.close()
             if proc.poll() is None:
