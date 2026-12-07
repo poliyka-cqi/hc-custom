@@ -174,13 +174,15 @@ export default class Inspector extends View {
         if (shot.code !== 0) throw new Error(shot.stderr || "herdr-app shot failed");
         const scale = await this.imageScale(png);
         let closeUps = false;
-        if (isWindows()) {
+        if (isWindows() || isMac()) {
           const spots = tagSpots(this.items.map(item => item.rect));
           const px = v => Math.round(v * scale);
           const boxes = JSON.stringify(this.items.map((item, i) => ({
             n: i + 1, x: px(item.rect.x), y: px(item.rect.y), w: px(item.rect.width), h: px(item.rect.height),
             tx: px(spots[i].x), ty: px(spots[i].y), tw: px(TAG_W), th: px(TAG_H), fs: px(14), c: colorOf(i) })));
-          const r = await exec("powershell", ["-NoProfile", "-Command", `& { ${ANNOTATE} } '${png}' '${dir}' '${id}' '${boxes}'`], { timeout: 30000 });
+          const r = isWindows()
+            ? await exec("powershell", ["-NoProfile", "-Command", `& { ${ANNOTATE} } '${png}' '${dir}' '${id}' '${boxes}'`], { timeout: 30000 })
+            : await exec("/usr/bin/osascript", ["-l", "JavaScript", `${appHome()}/mods/inspector/annotate.js`, png, dir, id, boxes], { timeout: 30000 });
           closeUps = r.code === 0;
         }
         const instruction = this.instruction.value().trim();
@@ -228,15 +230,24 @@ export default class Inspector extends View {
   }
 
   async imageScale(png) {
-    if (!isWindows() || !this.size?.width) return 1;
-    const r = await exec("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile('${png}'); $i.Width; $i.Dispose()`]);
-    const width = Number(r.stdout.trim());
-    return width > 0 ? width / this.size.width : 1;
+    if (!this.size?.width) return 1;
+    if (isWindows()) {
+      const r = await exec("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile('${png}'); $i.Width; $i.Dispose()`]);
+      const width = Number(r.stdout.trim());
+      return width > 0 ? width / this.size.width : 1;
+    }
+    if (isMac()) {
+      const r = await exec("/usr/bin/sips", ["-g", "pixelWidth", png], { timeout: 10000 });
+      const match = r.code === 0 && r.stdout.match(/pixelWidth:\s*(\d+)/);
+      const width = match ? Number(match[1]) : 0;
+      return width > 0 ? width / this.size.width : 1;
+    }
+    return 1;
   }
 
   async copy(file) {
     if (isWindows()) await exec("powershell", ["-NoProfile", "-Command", `Get-Content -Raw -Encoding UTF8 -LiteralPath '${file}' | Set-Clipboard`]);
-    else if (isMac()) await exec("sh", ["-c", 'pbcopy < "$1"', "copy", file]);
+    else if (isMac()) await exec("sh", ["-c", 'LC_ALL=en_US.UTF-8 /usr/bin/pbcopy < "$1"', "copy", file]);
     else await exec("sh", ["-c", '(wl-copy || xclip -selection clipboard) < "$1"', "copy", file]).catch(() => null);
   }
 
