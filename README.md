@@ -39,7 +39,7 @@ herdr-app（Windows、macOS）的客製套件。它把 agent panel、Spaces、Ch
 
 ### macOS
 
-需求：Python 3.9 以上（系統內建的 `/usr/bin/python3` 即可，不需要額外套件）、Herdr 0.1.18，`herdr-app` 在 PATH 上（預設在 `~/.local/bin`）。Herdr 的資料夾預設是 `~/.config/herdr-app`，可用 `HERDR_APP_HOME` 改。
+需求：Python 3.9 以上（系統內建的 `/usr/bin/python3` 即可，不需要額外套件；它需要 Xcode Command Line Tools，沒裝時第一次執行會跳出安裝視窗，也可以先用 `xcode-select --install` 安裝）、Herdr 0.1.18，`herdr-app` 在 PATH 上（預設在 `~/.local/bin`）。Herdr 的資料夾預設是 `~/.config/herdr-app`，可用 `HERDR_APP_HOME` 改。
 
 ```sh
 git clone https://github.com/poliyka-cqi/hc-custom.git
@@ -119,6 +119,8 @@ python3 tools/dev-sync.py          # 先同步一次，接著持續監看（Ctrl
 python3 tools/dev-sync.py --once   # 只同步一次
 python3 tools/dev-sync.py --force  # Herdr 那份有 repo 沒有的修改時，以 repo 為準覆蓋
 ```
+
+改了 `shared/platform.js` 之後跑 `python3 tools/check-shared.py --sync` 把它同步到各 mod；提交前跑 `python3 tools/check-shared.py` 檢查是否一致。
 
 在 Herdr 裡常駐時，herdr-core 的 PATH 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，所以用完整路徑：
 
