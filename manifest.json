@@ -67,6 +67,11 @@
           "ctrl-s": "transfer-files.save",
           "ctrl-q": "transfer-files.done"
         }
+      },
+      "keys_macos": {
+        "mod:transfer-files": {
+          "cmd-s": "transfer-files.save"
+        }
       }
     },
     {
