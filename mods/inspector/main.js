@@ -4,9 +4,10 @@
 // paste it into, plus a marked screenshot and a JSON record in <herdr home>/inspect/.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, openOverlay, closeOverlay, layout, shared, setShared, settings, theme, focused, spaces, panes, appHome, home, exec, readTextFile, window, checking } from "herdr";
+import { props, openOverlay, closeOverlay, layout, shared, setShared, settings, theme, focused, spaces, panes, appHome, home, exec, readTextFile, checking } from "herdr";
 import * as fs from "fs/promises";
 import { nodeRects, blockAt, describe } from "./geometry.js";
+import { isMac, isWindows } from "./platform.js";
 
 const RED = "#FF4D4F";
 const MIN_DRAG = 6;
@@ -173,7 +174,7 @@ export default class Inspector extends View {
         if (shot.code !== 0) throw new Error(shot.stderr || "herdr-app shot failed");
         const scale = await this.imageScale(png);
         let closeUps = false;
-        if (window()?.platform === "windows") {
+        if (isWindows()) {
           const spots = tagSpots(this.items.map(item => item.rect));
           const px = v => Math.round(v * scale);
           const boxes = JSON.stringify(this.items.map((item, i) => ({
@@ -227,16 +228,15 @@ export default class Inspector extends View {
   }
 
   async imageScale(png) {
-    if (window()?.platform !== "windows" || !this.size?.width) return 1;
+    if (!isWindows() || !this.size?.width) return 1;
     const r = await exec("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile('${png}'); $i.Width; $i.Dispose()`]);
     const width = Number(r.stdout.trim());
     return width > 0 ? width / this.size.width : 1;
   }
 
   async copy(file) {
-    const platform = window()?.platform;
-    if (platform === "windows") await exec("powershell", ["-NoProfile", "-Command", `Get-Content -Raw -Encoding UTF8 -LiteralPath '${file}' | Set-Clipboard`]);
-    else if (platform === "macos") await exec("sh", ["-c", 'pbcopy < "$1"', "copy", file]);
+    if (isWindows()) await exec("powershell", ["-NoProfile", "-Command", `Get-Content -Raw -Encoding UTF8 -LiteralPath '${file}' | Set-Clipboard`]);
+    else if (isMac()) await exec("sh", ["-c", 'pbcopy < "$1"', "copy", file]);
     else await exec("sh", ["-c", '(wl-copy || xclip -selection clipboard) < "$1"', "copy", file]).catch(() => null);
   }
 

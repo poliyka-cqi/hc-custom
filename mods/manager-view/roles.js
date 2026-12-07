@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, appHome, checking, closeOverlay, exec, hc, machines, props, readTextFile, setShared, shared, terminals, theme, window } from "herdr";
+import { agents, appHome, checking, closeOverlay, exec, hc, machines, props, readTextFile, setShared, shared, terminals, theme } from "herdr";
+import { pythonCommand } from "./platform.js";
 
 const selectionKey = "manager-view.selected";
 const unassigned = "(unassigned)";
@@ -59,7 +60,7 @@ let helperSource;
 async function runHelper(machine, request) {
   helperSource ??= await readTextFile(appHome() + "/mods/manager-view/role_records.py");
   if (!helperSource) return null;
-  const cmd = !machine && window().platform === "windows" ? "python" : "python3";
+  const cmd = pythonCommand(machine);
   const result = await exec(cmd, ["-I", "-c", helperSource, JSON.stringify(request)], {on:machine || null, timeout:5000});
   return result.code === 0 ? JSON.parse(result.stdout) : null;
 }

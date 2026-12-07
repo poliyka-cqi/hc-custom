@@ -1,17 +1,6 @@
 import { View, div } from "gpui-kit";
-import { appHome, checking, closeOverlay, exec, focused, hc, openOverlay, panes, props, run, terminals, theme, window } from "herdr";
-
-async function resolveVim() {
-  const platform = window()?.platform;
-  const shell = platform === "windows" ? "powershell.exe" : "sh";
-  const args = platform === "windows"
-    ? ["-NoProfile", "-NonInteractive", "-Command", "$paths=@('C:/Program Files/Git/usr/bin/vim.exe','C:/Program Files (x86)/Git/usr/bin/vim.exe',(Join-Path $env:LOCALAPPDATA 'Programs/Git/usr/bin/vim.exe')); $paths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1"]
-    : ["-c", "command -v vim || command -v nvim"];
-  const found = await exec(shell, args, {timeout:3000});
-  const path = found.code === 0 ? found.stdout.trim().split(/\r?\n/)[0] : "";
-  if (path) return path;
-  throw new Error("找不到 Vim。請安裝 Git for Windows，或把 vim 加入 PATH。");
-}
+import { appHome, checking, closeOverlay, focused, hc, openOverlay, panes, props, run, terminals, theme } from "herdr";
+import { findVim } from "./platform.js";
 
 function conversation(term) {
   const app = String(term.report?.app ?? term.program?.key ?? "").toLowerCase();
@@ -69,7 +58,7 @@ export default class TerminalVisual extends View {
           session = conversation({...live, report:live.status, program:term.program});
         }
       }
-      const vim = await resolveVim();
+      const vim = await findVim(null, { timeout: 3000, windowsError: "找不到 Vim。請安裝 Git for Windows，或把 vim 加入 PATH。" });
       const options = {source, cols:term.cols, at, history:scroll ? Math.max(0,scroll.total-scroll.len) : 0,
         top:scroll?.offset ?? 0, session};
       const literal = JSON.stringify(options).replace(/'/g, "''");

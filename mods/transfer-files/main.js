@@ -5,6 +5,7 @@ import { PanelSearch } from "./panel-search.js";
 import { listEnds } from "./list-ends.js";
 import { materialIcon } from "./material-theme.js";
 import { fileOp, checkNewName, checkRename, joinPath } from "./ops.js";
+import { isWindows, isWindowsPath, pythonCommand } from "./platform.js";
 import { FileViewer, VIEWERS, PONG, viewerKey, WINDOW, windowKey } from "./viewer.js";
 import { CLIP, post, takeRequest, openName, openConfirm, openMenu, initOverlay, renderOverlay } from "./ops-ui.js";
 import { appHome, checking, spaces, panes, focused, exec, hc, pickFiles, pickFolder, watchFolder, theme, settings, window, nextCommand, openOverlay, run, props, shared, setShared } from "herdr";
@@ -95,7 +96,7 @@ async function directory(path, on) {
     const result = JSON.parse(r.stdout || "[]");
     return Array.isArray(result) ? result : [result];
   };
-  if (!on && window()?.platform === "windows") return windowsDirectory();
+  if (!on && isWindows()) return windowsDirectory();
   const script = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; test -d "$1"';
   let r;
   try { r = await exec("sh", ["-c", script, "files", path], { on }); }
@@ -206,8 +207,7 @@ export default class Files extends View {
       const missing = preferred.filter(name => !listed.has(name));
       if (missing.length) {
         const probe = 'import json,os,sys; root=sys.argv[1]; print(json.dumps([n for n in sys.argv[2:] if os.path.isfile(os.path.join(root,n))]))';
-        const win = /^[A-Za-z]:[\\/]|^\\\\/.test(folder);
-        const result = await exec(win ? "python" : "python3", ["-I","-c",probe,folder,...missing], {on});
+        const result = await exec(pythonCommand(on, folder), ["-I","-c",probe,folder,...missing], {on});
         if (result.code === 0) for (const name of JSON.parse(result.stdout)) entries.push({name,dir:false});
       }
     }
@@ -362,14 +362,14 @@ export default class Files extends View {
           context.transferStatus = (mode === "download" ? "下載" : "上傳") + "中 · " + name;
           ctx.notify();
           try {
-            const result = await exec("python", ["-I", appHome()+"/mods/transfer-files/transfer.py", mode,
+            const result = await exec(pythonCommand(), ["-I", appHome()+"/mods/transfer-files/transfer.py", mode,
               target, file, folder], {timeout:600000});
             if (result.code !== 0) throw new Error(result.stderr.trim() || "檔案傳輸失敗");
             saved = JSON.parse(result.stdout).path;
             done++;
             if (mode === "upload" && this.context?.key === context.key) {
               const active = this.context;
-              const leaf = /^[A-Za-z]:[\\/]|^\\\\/.test(saved) ? saved.split(/[\\/]/).pop() : leafOf(saved);
+              const leaf = isWindowsPath(saved) ? saved.split(/[\\/]/).pop() : leafOf(saved);
               const path = relative ? relative + "/" + leaf : leaf;
               for (let p = relative; p; p = parentOf(p)) this.folders.add(p);
               active.reads.set(relative, (active.reads.get(relative) ?? 0) + 1);
@@ -444,7 +444,7 @@ export default class Files extends View {
   relative(abs) {
     const norm = s => s.replace(/\\/g, "/").replace(/\/+$/, "");
     const root = norm(this.context.cwd), p = norm(abs), head = p.slice(0, root.length + 1);
-    const same = /^[A-Za-z]:\//.test(root) ? head.toLowerCase() === (root + "/").toLowerCase() : head === root + "/";
+    const same = isWindowsPath(root) ? head.toLowerCase() === (root + "/").toLowerCase() : head === root + "/";
     return same ? p.slice(root.length + 1) : null;
   }
 

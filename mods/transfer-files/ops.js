@@ -1,6 +1,8 @@
 // File operations for the Files panel: run on the space's machine with Python,
 // so a local Windows folder and a remote Unix one behave the same.
-import { exec, window } from "herdr";
+import { exec } from "herdr";
+import { findVim, isWindowsPath, pythonCommand } from "./platform.js";
+export { findVim };
 
 const SCRIPT = String.raw`
 import json, os, shutil, sys
@@ -128,7 +130,7 @@ export async function fileOp(op, args, on) {
 
 // The helper's whole reply: {paths, stat?}.
 export async function fileOpResult(op, args, on) {
-  const python = on || window()?.platform !== "windows" ? "python3" : "python";
+  const python = pythonCommand(on);
   // ASCII-only JSON, so non-Latin file names survive any argv code page.
   const json = JSON.stringify(args).replace(/[\u0080-￿]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   const result = await exec(python, ["-I", "-c", SCRIPT, op, json], { on, timeout: 600000 });
@@ -184,24 +186,7 @@ export async function writeText(path, text, expected, force, on) {
 // A path inside a folder on the space's machine: backslashes under a Windows root.
 export function joinPath(root, relative) {
   if (!relative) return root;
-  const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(root);
+  const windows = isWindowsPath(root);
   const sep = windows ? "\\" : "/";
   return root.replace(windows ? /[\\/]+$/ : /\/+$/, "") + sep + relative.split("/").join(sep);
-}
-
-// The Vim to edit with on the space's machine: Git for Windows' here on Windows,
-// else vim (or nvim) from that machine's PATH.
-export async function findVim(on) {
-  if (!on && window()?.platform === "windows") {
-    const r = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      "$paths=@('C:/Program Files/Git/usr/bin/vim.exe','C:/Program Files (x86)/Git/usr/bin/vim.exe',(Join-Path $env:LOCALAPPDATA 'Programs/Git/usr/bin/vim.exe')); $paths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1"],
-      { timeout: 5000 });
-    const path = r.code === 0 ? r.stdout.trim().split(/\r?\n/)[0] : "";
-    if (path) return path;
-    throw new Error("找不到 Vim：請安裝 Git for Windows");
-  }
-  const r = await exec("sh", ["-c", "command -v vim || command -v nvim"], { on, timeout: 8000 });
-  const path = r.code === 0 ? r.stdout.trim().split(/\r?\n/)[0] : "";
-  if (path) return path;
-  throw new Error(`找不到 Vim：請在 ${on ?? "這台電腦"} 安裝 vim`);
 }
