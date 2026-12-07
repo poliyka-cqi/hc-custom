@@ -6,7 +6,8 @@ import { initPicker, lastClaudeTurn, panelAgents, renderPicker, roleOf, selected
 import { describeAgent } from "./agent-details.js";
 import { PanelSearch } from "./panel-search.js";
 import { listEnds } from "./list-ends.js";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, settings, hc, checking, nextCommand } from "herdr";
+import { isMac } from "./platform.js";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, settings, hc, checking, nextCommand } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -26,7 +27,7 @@ function toggleSidebar() {
   if (!narrow()) setShared("sidebar.width", width);
   // Mods edited before the rail went by width still read the flag.
   setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : isMac() ? 76 : 44 });
 }
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator

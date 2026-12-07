@@ -23,16 +23,8 @@ highlight CopyCursor ctermbg=11 ctermfg=0 guibg=#F4CA4F guifg=#151512
 highlight StatusLine cterm=NONE gui=NONE guifg=#F4CA4F guibg=#25272B
 
 function! s:Hc() abort
-  let hc = get(get(g:, 'herdr_copy', {}), 'hc', '')
-  if !empty(hc) | return hc | endif
-  let found = exepath('hc')
-  if !empty(found) | return found | endif
-  if s:platform !=# 'windows'
-    for p in [expand('~/.local/bin/hc'), expand('~/.local/share/herdr-core/current/Contents/MacOS/herdr-core'), '/opt/homebrew/bin/hc', '/usr/local/bin/hc']
-      if executable(p) | return p | endif
-    endfor
-  endif
-  return ''
+  let hc = get(g:herdr_copy, 'hc', '')
+  return empty(hc) ? exepath('hc') : hc
 endfunction
 
 function! s:Read(lines) abort
@@ -51,13 +43,7 @@ function! s:Conversation(session) abort
   let request = shellescape(json_encode(a:session))
   let machine = matchstr(g:herdr_copy.source, '^[^/]\+\ze/')
   if empty(machine)
-    let pycmd = get(get(g:, 'herdr_copy', {}), 'python', s:platform ==# 'windows' ? 'python' : 'python3')
-    let python = executable(pycmd) && pycmd =~# '[\\/]' ? pycmd : exepath(pycmd)
-    if empty(python) && s:platform !=# 'windows'
-      for p in ['/usr/bin/python3', '/opt/homebrew/bin/python3', '/usr/local/bin/python3']
-        if executable(p) | let python = p | break | endif
-      endfor
-    endif
+    let python = exepath(get(g:herdr_copy, 'python', 'python'))
     if empty(python) | return [] | endif
     let cmd = shellescape(python) . ' -I ' . shellescape(s:reader) . ' ' . request
   else

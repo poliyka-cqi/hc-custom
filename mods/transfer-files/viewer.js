@@ -4,7 +4,8 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input } from "gpui-base";
 import { props, closeOverlay, readTextFile, theme, settings, shared, setShared, nextCommand, checking, hc, terminals, run } from "herdr";
-import { fileOpResult, writeText, joinPath, findVim } from "./ops.js";
+import { fileOpResult, writeText, joinPath } from "./ops.js";
+import { findVim, isMac } from "./platform.js";
 import { takeRequest, openConfirm } from "./ops-ui.js";
 
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
@@ -22,6 +23,7 @@ export const WINDOW = { width: 0.62, height: 0.84 };
 export const windowKey = key => "file:" + key;
 
 const leafOf = path => path.slice(path.lastIndexOf("/") + 1);
+const saveKey = () => (isMac() ? "⌘S／Ctrl+S" : "Ctrl+S");
 
 export class FileViewer {
   constructor(view, cx) {
@@ -131,7 +133,7 @@ export class FileViewer {
         this.code.release();
         this.code = this.makeEditor(this.base, false);
         this.editing = true; this.dirty = false;
-        this.message = "編輯中 · Ctrl+S 儲存 · Ctrl+Q 結束編輯";
+        this.message = `編輯中 · ${saveKey()} 儲存 · Ctrl+Q 結束編輯`;
         this.code.focus();
       } catch (error) {
         this.message = "無法編輯：" + (error?.message ?? error);
@@ -206,7 +208,7 @@ export class FileViewer {
         const changed = String(error?.message ?? error) === "CHANGED";
         if (changed) this.force = true;
         this.message = changed
-          ? "這個檔案在你編輯時被其他程式改過；再按一次 Ctrl+S 會用你的版本覆蓋"
+          ? `這個檔案在你編輯時被其他程式改過；再按一次 ${saveKey()} 會用你的版本覆蓋`
           : "儲存失敗：" + (error?.message ?? error);
       } finally {
         this.saving = false;
@@ -265,7 +267,7 @@ export class FileViewer {
         .when(Boolean(this.code) && !this.editing && !this.truncated, el => el.child(button("file-edit", "編輯", "編輯這個檔案（i）", cx => this.startEdit(cx), false)))
         .when(!this.editing && !this.error, el => el.child(button("file-vim", this.startingVim ? "Vim 啟動中…" : "Vim", "用 Vim 編輯（v）", cx => this.openVim(cx), false)))
         .when(this.editing, el => el
-          .child(button("file-save", this.saving ? "儲存中…" : "儲存", "儲存（Ctrl+S）", cx => this.save(cx), this.dirty))
+          .child(button("file-save", this.saving ? "儲存中…" : "儲存", `儲存（${saveKey()}）`, cx => this.save(cx), this.dirty))
           .child(button("file-done", "完成", "結束編輯（Ctrl+Q）", cx => this.leave("stop", cx), false)))
         .child(div().id("file-close").size(26).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(this.editing ? "關閉" : "關閉（Esc）")

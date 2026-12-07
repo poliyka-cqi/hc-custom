@@ -1,8 +1,7 @@
 // File operations for the Files panel: run on the space's machine with Python,
 // so a local Windows folder and a remote Unix one behave the same.
 import { exec } from "herdr";
-import { findVim, isWindowsPath, pythonCommand } from "./platform.js";
-export { findVim };
+import { isWindowsPath, pythonCommand } from "./platform.js";
 
 const SCRIPT = String.raw`
 import json, os, shutil, sys
