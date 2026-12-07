@@ -257,7 +257,9 @@ def main():
     mods, exclude = split_ids(args.mods), split_ids(args.exclude)
     assert_known(mods + exclude)
 
-    interactive = not mods and not args.all and sys.stdin.isatty() and sys.stdout.isatty()
+    interactive = not mods and not args.all and sys.stdin.isatty()
+    if interactive and not sys.stdout.isatty():
+        sys.exit("勾選清單需要終端機輸出；要記錄 log 請加 --all 或 --mods。")
     if mods:
         requested = mods
     elif args.all or not interactive:
