@@ -112,7 +112,7 @@ pwsh tools/dev-sync.ps1 -Once    # 只同步一次
     hc run --bg --keep --outlive-parent --name hc-custom-sync -- (Get-Command pwsh).Source -NoProfile -File "$PWD\tools\dev-sync.ps1"
     ```
 
-macOS 用 `tools/dev-sync.py`（Python 3，沒有第三方套件；macOS 的標準函式庫沒有檔案事件，所以每 0.5 秒輪詢 repo 的修改時間）。行為與選項和上面相同：
+macOS 用 `tools/dev-sync.py`（Python 3，沒有第三方套件；Python 標準函式庫沒有 macOS 的檔案事件 API，所以每 0.5 秒輪詢 repo 的修改時間）。行為與選項和上面相同：
 
 ```sh
 python3 tools/dev-sync.py          # 先同步一次，接著持續監看（Ctrl+C 結束）
