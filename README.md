@@ -1,10 +1,12 @@
 # hc-custom (Herdr Suite)
 
-Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、Files 樹、tab 管理、panel 導覽、terminal Vim 選取模式與 FiraCode 字型集中在同一個套件裡。
+herdr-app（Windows、macOS）的客製套件。它把 agent panel、Spaces、Changes、Files 樹、tab 管理、panel 導覽、terminal Vim 選取模式與 FiraCode 字型集中在同一個套件裡。
 
-需求：herdr-app 0.1.18 以上、herdr-core (`hc`)、Python 3（角色資料與對話歷史）、Git for Windows 內附的 Vim（terminal-visual）。
+需求：herdr-app 0.1.18 以上、herdr-core (`hc`)、Python 3（角色資料與對話歷史）；Windows 另需 Git for Windows 內附的 Vim（terminal-visual）。
 
 ## 安裝
+
+### Windows
 
 1. 確認 herdr-app 已安裝並且 Herdr 正在執行。
 2. 取得套件並執行安裝器：
@@ -35,6 +37,28 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 
     herdr-app do layout.switch --name manager-workspace
 
+### macOS
+
+需求：Python 3.9 以上（系統內建的 `/usr/bin/python3` 即可，不需要額外套件）、Herdr 0.1.18，`herdr-app` 在 PATH 上（預設在 `~/.local/bin`）。Herdr 的資料夾預設是 `~/.config/herdr-app`，可用 `HERDR_APP_HOME` 改。
+
+```sh
+git clone https://github.com/poliyka-cqi/hc-custom.git
+cd hc-custom
+python3 install.py
+```
+
+行為和 `install.ps1` 相同（勾選清單的按鍵、依賴展開、按鍵衝突處理、備份），參數對照：
+
+```sh
+python3 install.py --list                             # 列出所有元件和安裝狀態
+python3 install.py --mods manager-view,tab-sort       # 只裝這些（和它們需要的）
+python3 install.py --all --exclude fonts              # 全部，但不要字型
+python3 install.py --mods tab-sort --dry-run          # 只顯示會做什麼，不改任何檔案
+python3 install.py --all --overwrite-keys --skip-icons
+```
+
+沒有改變的檔案不會重寫，重跑安裝器不會改動任何東西，也不會建立新的備份。
+
 ## 模組
 
 - manager-view 顯示 agent 狀態、角色、模型和 effort，支援搜尋、gg、G、j/k。
@@ -53,6 +77,8 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 
 ## 快捷鍵
 
+macOS 沿用同一組 Ctrl／Ctrl+Shift 鍵位，只在 Files 檔案視窗多綁一個 Cmd+S（寫在 `manifest.json` 的 `keys_macos`，只有 `install.py` 在 macOS 上會合併）。以下 Ctrl 在 macOS 上就是 Control 鍵。
+
 - Ctrl+Shift+M 開啟 agent manager。
 - Ctrl+Shift+U 開啟 Tab Sort。
 - Ctrl+W 再按 h/j/k/l 切換 panel 或 pane。
@@ -60,7 +86,7 @@ Windows 版 herdr-app 的客製套件。它把 agent panel、Spaces、Changes、
 - Ctrl+Shift+I 進入檢查模式（也可在命令面板搜尋「檢查」），Esc 不存直接離開。
 - terminal 選取模式使用原生 Vim 動作、Ctrl+F、Ctrl+B、yy 和 Esc。
 - Files 面板有焦點時：`a` 新增（結尾加 `/` 建立資料夾，可輸入 `a/b/c.txt`）、`r` 或 F2 改名、`yy` 複製、`x` 剪下、`p` 貼上到選取的資料夾（選到檔案時貼到它所在的資料夾）、`dd` 或 Delete 刪除（Enter 確認）。
-- 檔案視窗：`i` 編輯、Ctrl+S 儲存、Ctrl+Q 或「完成」結束編輯、`v` 用 Vim 開、Esc 關閉視窗（沒在編輯時）。Vim 用 `:wq` 存檔離開、`:q!` 不存離開，離開後浮窗自動關閉。
+- 檔案視窗：`i` 編輯、Ctrl+S 儲存（macOS 另可用 Cmd+S）、Ctrl+Q 或「完成」結束編輯、`v` 用 Vim 開、Esc 關閉視窗（沒在編輯時）。Vim 用 `:wq` 存檔離開、`:q!` 不存離開，離開後浮窗自動關閉。
 
 ## 套件內容
 
@@ -69,6 +95,8 @@ mods/、config/、fonts/ 和必要的 Material icons 會被安裝。Herdr 自動
 ## 開發
 
 在 repo 裡改 mod，讓同步工具把每次存檔複製到 Herdr，Herdr 就會熱重載；改完直接在 repo commit。
+
+Windows 用 `tools/dev-sync.ps1`：
 
 ```powershell
 pwsh tools/dev-sync.ps1          # 先同步一次，接著持續監看（Ctrl+C 結束）
@@ -83,6 +111,20 @@ pwsh tools/dev-sync.ps1 -Once    # 只同步一次
     ```powershell
     hc run --bg --keep --outlive-parent --name hc-custom-sync -- (Get-Command pwsh).Source -NoProfile -File "$PWD\tools\dev-sync.ps1"
     ```
+
+macOS 用 `tools/dev-sync.py`（Python 3，沒有第三方套件；macOS 的標準函式庫沒有檔案事件，所以每 0.5 秒輪詢 repo 的修改時間）。行為與選項和上面相同：
+
+```sh
+python3 tools/dev-sync.py          # 先同步一次，接著持續監看（Ctrl+C 結束）
+python3 tools/dev-sync.py --once   # 只同步一次
+python3 tools/dev-sync.py --force  # Herdr 那份有 repo 沒有的修改時，以 repo 為準覆蓋
+```
+
+在 Herdr 裡常駐時，herdr-core 的 PATH 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，所以用完整路徑：
+
+```sh
+hc run --bg --keep --outlive-parent --name hc-custom-sync -- /usr/bin/python3 "$PWD/tools/dev-sync.py"
+```
 
 ## 分享前檢查
 
