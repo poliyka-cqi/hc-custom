@@ -14,10 +14,13 @@ def is_generated(path):
     return path.name in NOT_OURS or path.name.endswith(".d.ts")
 
 
+def copy_order(rel):
+    """Sort key for copying: Herdr docks a mod folder it sees without mod.json into the
+    layout as a panel, so mod.json goes in first."""
+    return rel.rsplit("/", 1)[-1] != "mod.json", rel
+
+
 def package_files(root):
-    """{path relative to root, as posix: absolute path} of the package files under root."""
-    return {
-        p.relative_to(root).as_posix(): p
-        for p in sorted(root.rglob("*"))
-        if p.is_file() and not is_generated(p)
-    }
+    """{path relative to root, as posix: absolute path} of the package files under root, in copy order."""
+    rels = {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file() and not is_generated(p)}
+    return {rel: rels[rel] for rel in sorted(rels, key=copy_order)}

@@ -54,13 +54,12 @@ def log(mark, rel):
 
 
 def sync(check_drift=False):
-    # Herdr docks a mod folder it sees without mod.json into the layout as a panel,
-    # so a new mod waits until its mod.json exists, and mod.json is copied first.
+    # A new mod waits until its mod.json exists (see hc_common.copy_order).
     mods = sorted(p.name for p in REPO_MODS.iterdir()
                   if p.is_dir() and ((APP_MODS / p.name).exists() or (p / "mod.json").exists()))
     src, dst = mod_files(REPO_MODS, mods), mod_files(APP_MODS, mods)
     copy = sorted((r for r in src if r not in dst or not same_content(src[r], dst[r])),
-                  key=lambda r: (r.rsplit("/", 1)[-1] != "mod.json", r))
+                  key=hc_common.copy_order)
     delete = sorted(r for r in dst if r not in src)
 
     if check_drift:
