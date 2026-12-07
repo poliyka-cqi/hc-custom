@@ -101,11 +101,13 @@ def watch():
     seen = snapshot()
     while True:
         time.sleep(POLL_SECONDS)
-        now = snapshot()
-        if now != seen:
-            time.sleep(SETTLE_SECONDS)
-            seen = snapshot()
-            sync()
+        try:
+            if snapshot() != seen:
+                time.sleep(SETTLE_SECONDS)
+                seen = snapshot()
+                sync()
+        except OSError as e:  # e.g. an editor's temp file vanished mid-copy; keep watching
+            print(f"同步失敗，下次變更時再試：{e}", file=sys.stderr)
 
 
 def main():
