@@ -1,6 +1,6 @@
 // File operations for the Files panel: run on the space's machine with Python,
 // so a local Windows folder and a remote Unix one behave the same.
-import { exec } from "herdr";
+import { appHome, exec, hc } from "herdr";
 import { isWindowsPath, pythonCommand } from "./platform.js";
 
 const SCRIPT = String.raw`
@@ -188,4 +188,22 @@ export function joinPath(root, relative) {
   const windows = isWindowsPath(root);
   const sep = windows ? "\\" : "/";
   return root.replace(windows ? /[\\/]+$/ : /\/+$/, "") + sep + relative.split("/").join(sep);
+}
+
+export async function sshTarget(machine) {
+  if (!machine) return "";
+  const reply = await hc(["machine","ls","--json"]);
+  if (reply.code !== 0) throw new Error(reply.stderr || "無法取得機器清單");
+  const item = JSON.parse(reply.stdout).machines.find(m => m.name === machine);
+  if (!item?.target || item.via) throw new Error("檔案傳輸需要這台機器的 SSH 連線設定");
+  return item.target;
+}
+
+export const leafOf = path => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+
+// Runs transfer.py (upload, download or fetch) on this computer; resolves with the saved path.
+export async function runTransfer(mode, target, source, destination) {
+  const result = await exec(pythonCommand(), ["-I", appHome() + "/mods/transfer-files/transfer.py", mode, target, source, destination], { timeout: 600000 });
+  if (result.code !== 0) throw new Error(result.stderr.trim() || "檔案傳輸失敗");
+  return JSON.parse(result.stdout).path;
 }

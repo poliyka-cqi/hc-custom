@@ -112,9 +112,19 @@ def transfer(action, target, source, destination):
         if result.returncode:
             raise OSError(f"SSH upload failed (exit {result.returncode}).")
         return json.loads(result.stdout)["path"]
-    if action != "download":
+    if action == "fetch":
+        # A per-file cache folder: drop older copies (a locked one just stays), then download.
+        folder = Path(destination)
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.iterdir():
+            try:
+                old.unlink()
+            except OSError:
+                pass
+    elif action != "download":
         raise ValueError("Unknown action.")
-    folder = Path(destination) if destination else downloads()
+    else:
+        folder = Path(destination) if destination else downloads()
     with subprocess.Popen(ssh_command(target, "send", source), stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE) as proc:
         try:

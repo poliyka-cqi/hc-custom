@@ -68,7 +68,8 @@ python3 install.py --all --overwrite-keys --skip-icons
 - Spaces 清單每台機器和每個 space 旁有眼睛：關掉後，那台機器或那個 space 的 agent 就不會出現在 Agents（釘選的也一樣，子 agent 跟著隱藏），也不算進 Manager View 的數量和 agent 切換順序。Agents 底部會顯示「已隱藏 N 個 · 全部顯示」。底部狀態列的 agent 數量和 Herdr 的通知不受影響。
 - transfer-files 使用 Cursor 的 Material Icon Theme 5.40.0 圖示對應。
 - transfer-files 可以新增、改名、複製、剪下、貼上、刪除檔案和資料夾：用右鍵選單、把項目拖到資料夾上搬移，或用下方的 Vim 按鍵。本機和遠端機器都可用（需要 Python 3）；刪除前會確認，刪除後無法復原。
-- 在 transfer-files 點檔案（或按 `l`／Enter）會在畫面中央開一個檔案視窗，可以拖著標題列移動。`i` 用內建編輯器修改、Ctrl+S 儲存、Ctrl+Q 或「完成」結束編輯；`v` 改用真正的 Vim 開同一個檔案（在 Herdr 的 peek 浮窗裡，可以直接打字；本機用 Git for Windows 的 Vim，遠端用該機器的 vim），`:wq` 離開後浮窗自動關閉。存檔前會檢查檔案是否在你編輯時被別人改過，原本的 CRLF／LF 會保留。
+- 在 transfer-files 點 PDF、影片、音訊、圖片、Office 文件、壓縮檔等非文字檔（或按 `l`／Enter），會用系統預設程式開啟；遠端機器上的檔案會先下載到 Herdr 的快取資料夾（每次重新下載最新版本）再開啟。執行檔和腳本（exe、bat、sh 等）點了也不會執行。檔案視窗無法預覽（二進位檔或檔案太大）時，也有「用預設程式開啟」按鈕（只限文件、媒體、壓縮檔等安全的類型）。
+- 在 transfer-files 點文字檔（或按 `l`／Enter）會在畫面中央開一個檔案視窗，可以拖著標題列移動。`i` 用內建編輯器修改、Ctrl+S 儲存、Ctrl+Q 或「完成」結束編輯；`v` 改用真正的 Vim 開同一個檔案（在 Herdr 的 peek 浮窗裡，可以直接打字；本機用 Git for Windows 的 Vim，遠端用該機器的 vim），`:wq` 離開後浮窗自動關閉。存檔前會檢查檔案是否在你編輯時被別人改過，原本的 CRLF／LF 會保留。
 - herdr-name-tabs 顯示 Herdr 名稱並支援重新命名。
 - pane-direction 實作 Ctrl+W 後的 pane 導覽與分割。
 - tab-sort 用 j/k 選取，Shift+j/k 排序，並可重新命名和複製名稱。

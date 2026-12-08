@@ -4,11 +4,12 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { PanelSearch } from "./panel-search.js";
 import { listEnds } from "./list-ends.js";
 import { materialIcon } from "./material-theme.js";
-import { fileOp, checkNewName, checkRename, joinPath } from "./ops.js";
+import { fileOp, checkNewName, checkRename, joinPath, sshTarget, leafOf, runTransfer } from "./ops.js";
+import { isExternal, openExternal } from "./open-external.js";
 import { isWindows, isWindowsPath, pythonCommand } from "./platform.js";
 import { FileViewer, VIEWERS, PONG, viewerKey, WINDOW, windowKey } from "./viewer.js";
 import { CLIP, post, takeRequest, openName, openConfirm, openMenu, initOverlay, renderOverlay } from "./ops-ui.js";
-import { appHome, checking, spaces, panes, focused, exec, hc, pickFiles, pickFolder, watchFolder, theme, settings, window, nextCommand, openOverlay, run, props, shared, setShared } from "herdr";
+import { checking, spaces, panes, focused, exec, pickFiles, pickFolder, watchFolder, theme, settings, window, nextCommand, openOverlay, run, props, shared, setShared } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -63,7 +64,6 @@ function location() {
 const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
 const parentOf = path => path.slice(0, Math.max(0,path.lastIndexOf("/")));
-const leafOf = path => path.slice(path.lastIndexOf("/") + 1);
 const DROP_BLUE = "#429DFF";
 const deleteDetail = dir => dir ? "這個資料夾和裡面所有檔案會被永久刪除，無法復原。" : "這個檔案會被永久刪除，無法復原。";
 
@@ -74,15 +74,6 @@ function action(id, label, hint, fn, t) {
     .hover(el => el.bg(t.raised).text_color(t.foreground)).tooltip(hint)
     .on_mouse_down("left", (_e,cx) => cx.stop_propagation())
     .on_click((_e,cx) => { cx.stop_propagation(); fn(cx); }).child(label);
-}
-
-async function sshTarget(machine) {
-  if (!machine) return "";
-  const reply = await hc(["machine","ls","--json"]);
-  if (reply.code !== 0) throw new Error(reply.stderr || "無法取得機器清單");
-  const item = JSON.parse(reply.stdout).machines.find(m => m.name === machine);
-  if (!item?.target || item.via) throw new Error("檔案傳輸需要這台機器的 SSH 連線設定");
-  return item.target;
 }
 
 async function directory(path, on) {
@@ -114,7 +105,7 @@ export default class Files extends View {
   init(_props, cx) {
     if (props()?.ui === "file") { this.viewer = new FileViewer(this, cx); return; }
     if (props()?.ui) return initOverlay(this, cx);
-    this.saved = new Map();
+    this.saved = new Map(); this.opening = new Set();
     this.treeScroll = ScrollHandle.new();
     this.panelFocus = cx.focus_handle();
     this.navRows = [];
@@ -318,10 +309,22 @@ export default class Files extends View {
     cx.notify();
   }
 
-  // Opens a file in its own window over the work area (viewer.js); one window per file.
+  // Opens a file in its own window over the work area (viewer.js), one window per file;
+  // a known non-text type goes to the system's default app instead.
   openFile(path, cx) {
     const context = this.context, full = fullPath(context, path);
     const key = viewerKey(context.on ?? null, full);
+    if (isExternal(path)) {
+      if (this.opening.has(key)) return;
+      this.opening.add(key);
+      cx.spawn(async ctx => {
+        const report = status => { context.transferStatus = status; ctx.notify(); };
+        try { await openExternal(full, context.on ?? null, report); }
+        catch (error) { report("無法開啟：" + (error?.message ?? error)); }
+        finally { this.opening.delete(key); }
+      });
+      return;
+    }
     cx.spawn(async ctx => {
       // A window closed by a reload or a restart leaves its entry behind: only an
       // entry whose window answers a ping counts as open.
@@ -358,18 +361,15 @@ export default class Files extends View {
         const target = await sshTarget(context.on);
         let saved, lastUploaded;
         for (const file of files) {
-          const name = file.split(/[\\/]/).pop();
+          const name = leafOf(file);
           context.transferStatus = (mode === "download" ? "下載" : "上傳") + "中 · " + name;
           ctx.notify();
           try {
-            const result = await exec(pythonCommand(), ["-I", appHome()+"/mods/transfer-files/transfer.py", mode,
-              target, file, folder], {timeout:600000});
-            if (result.code !== 0) throw new Error(result.stderr.trim() || "檔案傳輸失敗");
-            saved = JSON.parse(result.stdout).path;
+            saved = await runTransfer(mode, target, file, folder);
             done++;
             if (mode === "upload" && this.context?.key === context.key) {
               const active = this.context;
-              const leaf = isWindowsPath(saved) ? saved.split(/[\\/]/).pop() : leafOf(saved);
+              const leaf = leafOf(saved);
               const path = relative ? relative + "/" + leaf : leaf;
               for (let p = relative; p; p = parentOf(p)) this.folders.add(p);
               active.reads.set(relative, (active.reads.get(relative) ?? 0) + 1);
