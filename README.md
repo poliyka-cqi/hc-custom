@@ -61,7 +61,7 @@ python3 install.py --all --overwrite-keys --skip-icons
 
 ## 模組
 
-- manager-view 顯示 agent 狀態、角色、模型和 effort，支援搜尋、gg、G、j/k。
+- manager-view 顯示 agent 狀態、角色、模型和 effort，名稱右側以小字顯示 Herdr 位址（如 `t7`，遠端是 `mac/t3`），支援搜尋名稱和位址（部分比對，打 `t1` 也會找到 `t12`）、gg、G、j/k。
 - agent-hover-card 是 manager-view 的 hover 卡片：固定寬度、自動換行，依狀態上色，顯示模型、effort、資料夾與位址。
 - navigable-spaces、navigable-changes、transfer-files 提供 Vim 導覽和搜尋。
 - brand-bar 是側欄頂列：Herdr 標誌旁多了 Spaces 按鈕，點開是和原本一樣的 Spaces 清單（popup，選好就關閉）。manager-workspace 版面把側欄的 Spaces 區塊隱藏，讓 Agents 用滿側欄；在 Agents 按 Ctrl+W 再按 k 也會打開這個清單。

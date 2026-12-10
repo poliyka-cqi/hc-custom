@@ -22,7 +22,7 @@ function session(t) {
   return {address:t.address, app, sid, pids:[t.foreground?.pid, t.pid].filter(Number.isInteger)};
 }
 
-const machineOf = address => address.includes("/") ? address.slice(0, address.indexOf("/")) : "";
+export const machineOf = address => address.includes("/") ? address.slice(0, address.indexOf("/")) : "";
 
 // Agents the person hid with the eyes in the Spaces list: every agent of a hidden
 // machine ("" is this computer), and every agent of a hidden space. Kept in shared
