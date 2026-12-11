@@ -48,6 +48,12 @@
       "description": "通知依狀態上色（和 Agents 側欄一致）、顯示 agent 最新回覆（最多三行），外框 5 秒倒數；滑鼠停住不關閉，「需要你」常駐到按 ✕"
     },
     {
+      "id": "voice-alert",
+      "kind": "mod",
+      "title": "需要你的人聲提示",
+      "description": "agent 需要你時用人聲說「需要你處理一下」；裝好後在指令面板搜「人聲提示」開關"
+    },
+    {
       "id": "brand-bar",
       "kind": "mod",
       "title": "側欄頂列",

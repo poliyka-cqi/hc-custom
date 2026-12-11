@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 380, "height": 220 },
+  "palette": [
+    { "title": "需要你：人聲提示（開／關）", "command": "mod.open", "args": { "name": "voice-alert" }, "words": "voice sound alert blocked needs you 聲音 提示音 人聲" }
+  ]
+}
