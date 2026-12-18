@@ -813,7 +813,7 @@ export default class Files extends View {
           : div().w(12).flex_none())
         .child(image(materialIcon(parent, entry.name, entry.dir, open, light)).size(16).flex_none())
         .child(div().id("path-"+path).flex_1().min_w(0).truncate()
-          .drag_paths(picked ? this.selection().map(item => fullPath(this.context, item)) : [fullPath(this.context,path)], {on:this.on ?? null}).child(this.search.label(entry.name, t, path)))
+          .drag_paths(picked ? this.dragSelection : [fullPath(this.context,path)], {on:this.on ?? null}).child(this.search.label(entry.name, t, path)))
         .child(entry.dir
           ? action("upload-"+path,"↑","上傳到 "+entry.name,cx=>this.transfer("upload",path,null,cx),t)
           : action("download-"+path,"↓",isWindows() ? "選擇 Windows 資料夾並下載" : "選擇本機資料夾並下載",cx=>this.transfer("download",path,null,cx),t))
@@ -835,6 +835,10 @@ export default class Files extends View {
     const parent = "";
     const dragging = this.dragTarget !== null;
     const moving = Boolean(this.moving);
+    // What a drag from any selected row carries. Worked out before the rows are drawn:
+    // selection() orders by navRows, which the drawing rebuilds row by row, so asked from
+    // a row it would only know the rows above it.
+    this.dragSelection = this.context ? this.selection().map(item => fullPath(this.context, item)) : [];
     this.navRows = [];
     const rows = this.rows("", 0, [], t, !font.dark);
     if (!this.navRows.some(r => r.path === this.cursor)) this.cursor = this.navRows[0]?.path;
