@@ -608,17 +608,23 @@ export default class Files extends View {
     const paste = { label: "貼上", key: "p", needsClip: true, request: { op: "paste", key, dest: folder } };
     if (!row) return [...create, null, paste];
     const many = this.selection();
+    // Full paths on the panel's machine, one per line, onto the clipboard.
+    const copyPath = paths => {
+      const full = paths.map(p => fullPath(this.context, p));
+      return { label: paths.length > 1 ? `複製 ${paths.length} 個路徑` : "複製路徑", copy: full.join("\n"),
+        request: { op: "note", key, text: paths.length > 1 ? `已複製 ${paths.length} 個路徑` : `已複製路徑 · ${full[0]}` } };
+    };
     if (many.length > 1) return [...create, null,
       { label: `複製 ${many.length} 個`, key: "yy", request: { op: "yank", key, mode: "copy", paths: many } },
       { label: `剪下 ${many.length} 個`, key: "x", request: { op: "yank", key, mode: "move", paths: many } },
-      paste, null,
+      paste, null, copyPath(many), null,
       { label: `刪除 ${many.length} 個`, key: "dd", danger: true, request: { op: "ask-delete", key, paths: many } }];
     const name = leafOf(row.path), dot = name.lastIndexOf(".");
     return [...create, null,
       { label: "重新命名", key: "r", name: { title: `重新命名 ${name}`, value: name, select: [0, dot > 0 ? dot : name.length] }, request: { op: "rename", key, path: row.path } },
       { label: "複製", key: "yy", request: { op: "yank", key, mode: "copy", paths: [row.path] } },
       { label: "剪下", key: "x", request: { op: "yank", key, mode: "move", paths: [row.path] } },
-      paste, null,
+      paste, null, copyPath([row.path]), null,
       { label: "刪除", key: "dd", danger: true, confirm: { title: `刪除 ${name}？`, detail: deleteDetail(row.dir) }, request: { op: "delete", key, paths: [row.path] } }];
   }
 
@@ -628,6 +634,7 @@ export default class Files extends View {
     if (!context || r.key !== context.key) return;
     if (r.op === "yank") return this.yank(r.mode, r.paths, cx);
     if (r.op === "ask-delete") return this.askDelete(r.paths);
+    if (r.op === "note") { context.transferStatus = r.text; cx.notify(); return; }
     // Where the cursor goes after a delete: the next row that survives, else the one before.
     const gone = p => r.paths?.some(d => p === d || p.startsWith(d + "/"));
     const rows = this.navRows, at = rows.findIndex(row => gone(row.path));

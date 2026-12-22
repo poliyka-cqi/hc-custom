@@ -89,7 +89,8 @@ export function renderOverlay(view) {
         const disabled = item.needsClip && !clip;
         return h_flex().id(`files-menu-${i}`).h(30).px(9).gap(8).rounded(6).items_center()
           .text_color(disabled ? t.dim : item.danger ? t.blocked : t.foreground)
-          .when(!disabled, el => el.cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => {
+          .when(!disabled, el => el.cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => {
+            if (item.copy != null) cx.write_to_clipboard(item.copy);
             close();
             if (item.name) openName(item.name.title, item.name.value, item.request, item.name.select);
             else if (item.confirm) openConfirm(item.confirm.title, item.confirm.detail, item.request);
