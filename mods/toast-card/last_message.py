@@ -120,12 +120,35 @@ def claude_text(pids, sid):
             if row.get("type") != "assistant" or row.get("isSidechain"):
                 continue
             content = (row.get("message") or {}).get("content")
-            texts = [c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text"] \
-                if isinstance(content, list) else [content] if isinstance(content, str) else []
-            text = "\n".join(t for t in texts if t.strip())
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            if not isinstance(content, list):
+                continue
+            text = "\n".join(c.get("text", "") for c in content
+                             if isinstance(c, dict) and c.get("type") == "text" and c.get("text", "").strip())
             if text:
                 return text
+            # The newest entry is a tool call (thinking-only entries are skipped): when an
+            # agent needs you, that call is what it is waiting on, so say what it asks or does
+            # rather than fall back to an older reply.
+            for call in content:
+                if isinstance(call, dict) and call.get("type") == "tool_use":
+                    return describe_call(call.get("name") or "", call.get("input") or {})
     return None
+
+
+def describe_call(name, args):
+    if not isinstance(args, dict):
+        args = {}
+    if name == "AskUserQuestion":
+        questions = [q.get("question", "") for q in args.get("questions") or [] if isinstance(q, dict)]
+        if any(questions):
+            return "問你：" + " ／ ".join(q for q in questions if q)
+    if name == "ExitPlanMode":
+        return "請你看計畫：" + str(args.get("plan") or "")
+    target = args.get("command") or args.get("file_path") or args.get("path") or args.get("url") \
+        or args.get("pattern") or args.get("description") or args.get("prompt") or ""
+    return ("要執行 %s：%s" % (name, target)).rstrip("：") if name else str(target)
 
 
 def codex_text(sid):

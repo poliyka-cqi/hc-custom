@@ -27,6 +27,7 @@ const ENTER = 280, LEAVE = 200, SLIDE = 36;
 // in 5 s, so 30 would step 6 px at a time. The timer counts from the end of each tick and
 // Windows rounds it to its ~15.6 ms clock: asking for 16 ms gives ~35 fps, 8 ms gives 60.
 const FRAME = 8, BEAT = 400;
+const LATE = 2500; // the second read of an agent's latest words
 const RADIUS = 12, RING = 3; // the card's corners, and the countdown's stroke around them
 const easeOut = x => 1 - Math.pow(1 - x, 3);
 
@@ -260,7 +261,7 @@ export default class ToastCard extends View {
       const same = kept.find(c => !c.removed && c.title === card.title && c.body === card.body
         && c.level === card.level && JSON.stringify(c.action) === JSON.stringify(card.action));
       if (same) {
-        setShared(CARDS, list.map(c => c.id === same.id ? { ...c, countFrom: now, repeat: (c.repeat ?? 1) + 1 } : c));
+        setShared(CARDS, list.map(c => c.id === same.id ? { ...c, countFrom: now, repeat: (c.repeat ?? 1) + 1, heardAt: now } : c));
         closeOverlay(p.overlay);
         return;
       }
@@ -302,13 +303,21 @@ export default class ToastCard extends View {
       if (c.removed) continue;
       if (c.leaveAt || (!c.hovered && !c.sticky) || now - c.born < ENTER) moving = true;
       const terminal = c.action?.name === "agent.focus" ? c.action.args?.terminal : null;
-      if (terminal && c.preview == null && !this.fetching.has(c.id)) {
-        this.fetching.add(c.id);
-        cx.spawn(async () => {
-          let text = "";
-          try { text = flatten(await lastMessage(terminal)); } catch { /* The body stays. */ }
-          this.update(c.id, { preview: text });
-        });
+      // The agent's latest words, read when the notice comes (again, for a repeat) and once
+      // more a moment later: the transcript can still be catching up when it arrives.
+      const heard = c.heardAt ?? c.born;
+      if (terminal && (c.preview == null || now - heard < LATE + 1000)) {
+        for (const [key, after] of [[`${c.id}@${heard}`, 0], [`${c.id}@${heard}+`, LATE]]) {
+          if (this.fetching.has(key) || now - heard < after) continue;
+          this.fetching.add(key);
+          cx.spawn(async () => {
+            let text = "";
+            try { text = flatten(await lastMessage(terminal)); } catch { /* The body stays. */ }
+            const card = cards().find(x => x.id === c.id);
+            if (text) this.update(c.id, { preview: text });
+            else if (card && card.preview == null) this.update(c.id, { preview: "" });
+          });
+        }
       }
     }
     if (moving || changed) cx.notify();
